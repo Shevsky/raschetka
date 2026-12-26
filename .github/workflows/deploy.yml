@@ -6,9 +6,19 @@ on:
       - master
   workflow_dispatch:
 
+concurrency:
+  group: raschetka-deploy
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      SERVER: ${{ vars.EXTERNAL_SERVER_USER }}@${{ vars.EXTERNAL_SERVER_IP_ADDR }}
+      DESTINATION: ${{ vars.EXTERNAL_SERVER_DESTINATION }}
     permissions:
       contents: read
       actions: read
@@ -43,16 +53,11 @@ jobs:
           echo "message_id=$MSG_ID" >> "$GITHUB_OUTPUT"
           echo "job_url=$JOB_URL"   >> "$GITHUB_OUTPUT"
 
-      # Устанавливаем Docker
-      - name: Set up Docker
-        uses: docker/setup-buildx-action@v2
-
-      # Собираем Docker-образ
-      - name: Build Docker image
+      - name: Build application and migration images
         run: |
-          docker build -t raschetka .
-          docker save -o raschetka.tar raschetka
-          gzip raschetka.tar
+          docker build --target migrate -t raschetka-migrate:latest .
+          docker build -t raschetka:latest .
+          docker save raschetka:latest | gzip -1 > raschetka.tar.gz
 
       # Устанавливаем SSH-ключ
       - name: Set up SSH key
@@ -60,33 +65,37 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
 
-      # Копируем архив с Docker-образом на сервер
-      - name: Copy new app to external server
+      - name: Apply Prisma migrations
         run: |
-          rsync -avz --progress -e "ssh -o StrictHostKeyChecking=no" \
-            raschetka.tar.gz docker-compose.yml \
-            "${{ vars.EXTERNAL_SERVER_USER }}@${{ vars.EXTERNAL_SERVER_IP_ADDR }}:${{ vars.EXTERNAL_SERVER_DESTINATION }}/"
+          rsync -av -e 'ssh -o StrictHostKeyChecking=accept-new' docker-compose.yml "$SERVER:$DESTINATION/"
+          remote_dir=$(printf '%q' "$DESTINATION")
+          ssh -o StrictHostKeyChecking=accept-new "$SERVER" "cd $remote_dir && docker compose --profile migration config --quiet && docker compose up -d --no-build --wait --wait-timeout 180 pg"
+          docker save raschetka-migrate:latest | gzip -1 | ssh -o StrictHostKeyChecking=accept-new "$SERVER" "
+            set -eu
+            cd $remote_dir
+            trap 'docker image rm raschetka-migrate:latest >/dev/null || true' EXIT
+            docker load
+            docker compose run --rm --no-deps -T migrate </dev/null
+          "
 
-      # Запускаем обновленный образ бота на сервере
-      - name: Run new app on external server
+      - name: Deploy application
         run: |
-          ssh -t -o StrictHostKeyChecking=no ${{ vars.EXTERNAL_SERVER_USER }}@${{ vars.EXTERNAL_SERVER_IP_ADDR }} "bash -s" << 'EOF'
+          rsync -av --progress -e 'ssh -o StrictHostKeyChecking=accept-new' raschetka.tar.gz "$SERVER:$DESTINATION/"
+          remote_dir=$(printf '%q' "$DESTINATION")
+          ssh -o StrictHostKeyChecking=accept-new "$SERVER" "cd $remote_dir && bash -s" <<'DEPLOY'
             set -euo pipefail
-
-            cd ${{ vars.EXTERNAL_SERVER_DESTINATION }}
-
-            OLD_ID=$(docker images --filter=reference='raschetka:latest' --format '{{.ID}}')
-            gunzip raschetka.tar.gz
-            docker load -i raschetka.tar
-            rm raschetka.tar
-
-            docker compose up -d --no-build
-
-            if [ -n "$OLD_ID" ]; then docker rmi "$OLD_ID" --force; fi
-          EOF
+            old_image=$(docker image ls --no-trunc -q raschetka:latest)
+            docker load -i raschetka.tar.gz
+            rm raschetka.tar.gz
+            docker compose up -d --no-build --wait --wait-timeout 180 app
+            if [[ -n "$old_image" && "$(docker image inspect -f '{{len .RepoTags}}' "$old_image")" == 0 ]]; then
+              docker image rm "$old_image" || echo "Предыдущий образ raschetka остался на сервере"
+            fi
+          DEPLOY
 
       # В отправленном сообщении пишем статус деплоя
       - name: Notify finish (edit message)
+        if: ${{ always() && steps.notify_start.outputs.message_id != '' }}
         continue-on-error: true
         run: |
           case "${{ job.status }}" in

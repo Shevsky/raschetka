@@ -14,12 +14,27 @@ services:
       driver: none
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
-      interval: 5s
+      start_interval: 5s
+      interval: 1m
       timeout: 3s
-      retries: 30
-      start_period: 20s
+      retries: 3
+      start_period: 3m
     volumes:
       - pgdata:/var/lib/postgresql/data
+
+  # При ручном деплое перед запуском app: docker compose run --rm --build migrate
+  migrate:
+    image: raschetka-migrate:latest
+    pull_policy: never
+    profiles: [migration]
+    build:
+      context: .
+      target: migrate
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
+    depends_on:
+      pg:
+        condition: service_healthy
 
   dockersocket:
     image: tecnativa/docker-socket-proxy:latest
@@ -32,6 +47,7 @@ services:
   app:
     container_name: raschetka
     image: raschetka:latest
+    pull_policy: never
     build:
       context: .
     env_file: .env
