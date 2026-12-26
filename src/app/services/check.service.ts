@@ -121,7 +121,7 @@ class CheckService {
   async completeCheckIfAuthor(id: string, userId: string): Promise<void> {
     await prisma.check.update({
       where: { id, userId, status: CheckStatus.ACTIVE },
-      data: { status: CheckStatus.COMPLETED }
+      data: { status: CheckStatus.COMPLETED, completedAt: new Date() }
     });
   }
 
