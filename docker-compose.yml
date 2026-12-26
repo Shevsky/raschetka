@@ -5,7 +5,7 @@ name: raschetka
 services:
   pg:
     container_name: raschetka_pg
-    image: postgres:15-alpine
+    image: postgres:18-alpine
     restart: always
     env_file: .env
     ports:
@@ -20,7 +20,7 @@ services:
       retries: 3
       start_period: 3m
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata18:/var/lib/postgresql
 
   # При ручном деплое перед запуском app: docker compose run --rm --build migrate
   migrate:
@@ -69,5 +69,5 @@ services:
         condition: service_started
 
 volumes:
-  pgdata:
+  pgdata18:
   fail2bandata:

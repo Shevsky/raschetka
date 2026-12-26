@@ -2,13 +2,13 @@ name: raschetka_dev
 
 services:
   db:
-    image: postgres:15-alpine
+    image: postgres:18-alpine
     restart: always
     env_file: .env
     ports:
       - "5444:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata18:/var/lib/postgresql
 
 volumes:
-  pgdata:
+  pgdata18:
