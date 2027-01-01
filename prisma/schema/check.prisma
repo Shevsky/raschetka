@@ -64,8 +64,10 @@ model CheckGroup {
 
 model CheckParticipant {
   id         String           @id @default(uuid())
-  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId     String
+  // Ограничение в БД требует либо аккаунт, либо имя гостя.
+  user       User?            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String?
+  guestName  String?
   check      Check            @relation(fields: [checkId], references: [id], onDelete: Cascade)
   checkId    String
   filled     Boolean          @default(false)
