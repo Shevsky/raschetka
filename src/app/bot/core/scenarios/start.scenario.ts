@@ -43,16 +43,20 @@ export function registerStartScenario(bot: TypedBot): void {
             const photo = photos.photos.at(0)?.at(-1);
 
             if (photo) {
-              const filename = crypto
-                .createHash('sha1')
-                .update(`${from.username}\0${photo.file_unique_id}`)
-                .digest('hex')
-                // eslint-disable-next-line @typescript-eslint/no-magic-numbers
-                .slice(0, 18);
-              const pair = getStoragePathPair(StorageTarget.USERPICS, filename, 'jpg');
+              try {
+                const filename = crypto
+                  .createHash('sha1')
+                  .update(`${from.username}\0${photo.file_unique_id}`)
+                  .digest('hex')
+                  // eslint-disable-next-line @typescript-eslint/no-magic-numbers
+                  .slice(0, 18);
+                const pair = getStoragePathPair(StorageTarget.USERPICS, filename, 'jpg');
 
-              await ctx.streamFile(photo, pair.fullpath);
-              userpic = pair.path;
+                await ctx.streamFile(photo, pair.fullpath);
+                userpic = pair.path;
+              } catch (anotherError) {
+                console.error(anotherError);
+              }
             }
           }
 
