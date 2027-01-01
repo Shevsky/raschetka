@@ -5,6 +5,7 @@ import { CheckItemGroupModel, CheckItemModel, CheckModel, CheckParticipantModel,
 import { CalculatedItemGroupValues, calculateItemGroupValues } from '~/utils/business/calculate-item-group-values';
 import { calculateParticipantItemsSum } from '~/utils/business/calculate-participant-items-sum';
 import { CalculatedTipsValues, calculateTipsValues } from '~/utils/business/calculate-tips-values';
+import { isGuest } from '~/utils/business/check-participant';
 import { InvalidArgumentError } from '~/utils/errors/invalid-argument.error';
 import { formatPlural } from '~/utils/formatters/format-plural';
 import { exhaustiveCheck } from '~/utils/misc/exhaustive-check';
@@ -116,6 +117,23 @@ export class CheckStore {
     return sumBy(this.selectableItems, 'sum');
   }
 
+  /** В списке остаются и позиции, которые уже успели забрать другие участники. */
+  @computed get remainingItems(): Array<CheckItemModel> {
+    return this.selectableItems.filter((item) => !item.participantId && !item.groupId);
+  }
+
+  /** Только текущий участник ещё не подтвердил выбор. От гостей подтверждения не ждём. */
+  @computed get canPickAllItems(): boolean {
+    const self = this.selfParticipant;
+    if (this.check.status !== CheckStatus.ACTIVE || !self || self.filled || !this.remainingItems.length) {
+      return false;
+    }
+
+    const others = this.check.participants!.filter((participant) => participant.id !== self.id && !isGuest(participant));
+
+    return others.length > 0 && others.every((participant) => participant.filled);
+  }
+
   /** Выбранные текущим участником чека товары */
   @computed get selfPickedItems(): Array<CheckItemModel> {
     return this.check.items!.filter((item) => this.selfPickedItemIds.includes(item.id));
@@ -205,6 +223,12 @@ export class CheckStore {
   /** Выбрать или снять выбор с товара */
   @action handleToggleSelfPickedItem = (item: CheckItemModel): void => {
     this.selfPickedItemIds = toggle(this.selfPickedItemIds, item.id);
+  };
+
+  @action handlePickAllItems = (checked: boolean): void => {
+    if (this.canPickAllItems) {
+      this.selfPickedItemIds = checked ? this.remainingItems.map((item) => item.id) : [];
+    }
   };
 
   /** Выбрать или снять выбор с текущего пользователя как участника чека */
