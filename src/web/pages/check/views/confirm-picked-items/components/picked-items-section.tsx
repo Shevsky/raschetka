@@ -11,6 +11,10 @@ export const PickedItemsSection = observer(() => {
   const itemsSum = store.selfPickedItemsSum;
   const items = store.selfPickedItems;
 
+  if (!items.length) {
+    return null;
+  }
+
   return (
     <LabeledRow name="Выбранные товары" description={formatMoney(itemsSum)}>
       {items.map((item) => (

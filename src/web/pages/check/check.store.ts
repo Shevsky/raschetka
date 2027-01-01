@@ -389,6 +389,11 @@ export class CheckStore {
       if (unavailableItems.length) {
         const unavailableItemIds = unavailableItems.map((item) => item.id);
         this.selfPickedItemIds = this.selfPickedItemIds.filter((id) => !unavailableItemIds.includes(id));
+
+        // Если последнюю позицию забрали на экране итогов, пустой выбор нужно подтвердить отдельно.
+        if (!this.selfPickedItemIds.length && this.view.type === CheckViewType.CONFIRM_PICKED_ITEMS) {
+          this.#view.set({ type: CheckViewType.PICK_ITEMS }, true);
+        }
       }
     });
   };

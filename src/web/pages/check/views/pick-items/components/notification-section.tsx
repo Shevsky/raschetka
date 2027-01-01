@@ -10,8 +10,17 @@ import { CheckContext } from '~/web/pages/check/check.context';
 export const NotificationSection = observer(() => {
   const store = useContext(CheckContext);
 
+  const remaining = store.remainingItems;
+
+  if (!remaining.length) {
+    return (
+      <NotificationCard>
+        Свободных товаров нет. Нажми <b>«Продолжить»</b>, чтобы проверить итог без личных позиций.
+      </NotificationCard>
+    );
+  }
+
   if (store.canPickAllItems) {
-    const remaining = store.remainingItems;
     const count = formatPlural(remaining.length, '{} позиция', '{} позиции', '{} позиций');
     const picked = store.selfPickedItemIds.length;
 
