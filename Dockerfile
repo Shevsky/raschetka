@@ -37,11 +37,11 @@ CMD ["node_modules/.bin/prisma", "migrate", "deploy", "--schema", "prisma/schema
 FROM base AS runtime
 ENV NODE_ENV=production
 RUN apk add --no-cache gettext \
-    && addgroup -S app && adduser -S app -G app \
-    && mkdir -p /app/storage && touch /app/storage/.keep && chown -R app:app /app
-COPY --chown=app:app --from=build /app/dist/app ./
-COPY --chown=app:app --from=production-deps /app/node_modules ./node_modules
-COPY --chown=app:app --from=build /app/dist/web ./public
-COPY --chown=app:app package.json ./
-USER app
+    && mkdir -p /app/storage \
+    && chown node:node /app/storage
+COPY --from=build /app/dist/app ./
+COPY --from=production-deps /app/node_modules ./node_modules
+COPY --from=build /app/dist/web ./public
+COPY package.json ./
+USER node
 CMD ["node", "app/index.js"]
