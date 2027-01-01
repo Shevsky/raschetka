@@ -11,11 +11,8 @@ type TopSectionProps = {
 export const TopSection = ({ participant }: TopSectionProps) => {
   const navigate = useNavigate();
 
-  const isInteractive = hasPermission(Permission.SEE_USERS);
+  const { userId } = participant;
+  const handleClick = userId && hasPermission(Permission.SEE_USERS) ? () => navigate(generatePath(Page.USER, { id: userId })) : undefined;
 
-  const handleClick = () => {
-    navigate(generatePath(Page.USER, { id: participant.user!.id }));
-  };
-
-  return <ParticipantCompactCard participant={participant} withChevron={isInteractive} onClick={isInteractive ? handleClick : undefined} />;
+  return <ParticipantCompactCard participant={participant} withChevron={!!handleClick} onClick={handleClick} />;
 };

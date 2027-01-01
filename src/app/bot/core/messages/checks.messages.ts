@@ -3,9 +3,11 @@ import { InlineKeyboard } from 'grammy';
 import { cancelCheckGroupQuery, cancelCheckQuery, doneCheckGroupQuery, startCheckGroupQuery } from '~/app/bot/config/queries.config';
 import { deepLinkUrl, webCheckUrl } from '~/app/bot/config/urls.config';
 import { TypedMessage } from '~/app/bot/types/message';
+import { findTelegramAccount } from '~/app/bot/utils/find-telegram-account';
 import { getMentionMarkup } from '~/app/bot/utils/get-mention-markup';
 import { CheckGroupModel, CheckModel, CheckParticipantModel, UserModel } from '~/persistence';
 import { calculateParticipantSums } from '~/utils/business/calculate-participant-sums';
+import { getParticipantName, isGuest } from '~/utils/business/check-participant';
 import { drinksEmojis, preparedFoodsEmojis } from '~/utils/dicts/emojis.dict';
 import {
   formatCheckComment,
@@ -57,6 +59,14 @@ export function getCheckAssignedMessage(check: CheckModel) {
   ] satisfies TypedMessage;
 }
 
+function getParticipantMarkup(participant: CheckParticipantModel): string {
+  if (participant.user && findTelegramAccount(participant.user)) {
+    return getMentionMarkup(participant.user, { format: true });
+  }
+
+  return getParticipantName(participant).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+}
+
 export function getCheckFilledMessage(check: CheckModel, recipient: UserModel, participant: CheckParticipantModel) {
   const { itemGroupsSums, itemsSum, tipsSum, totalSum } = calculateParticipantSums(check, participant);
 
@@ -71,7 +81,7 @@ export function getCheckFilledMessage(check: CheckModel, recipient: UserModel, p
 
   if (recipient.id === check.userId) {
     // Получаем оставшихся участников, которые не заполнили свой чек
-    const restParticipants = check.participants!.filter((iterableParticipant) => !iterableParticipant.filled);
+    const restParticipants = check.participants!.filter((other) => !isGuest(other) && !other.filled);
     // И список товаров, которые никто на себя не назначил
     const restUnassignedItems = check.items!.filter((item) => !item.groupId && !item.participantId);
 
@@ -88,7 +98,7 @@ export function getCheckFilledMessage(check: CheckModel, recipient: UserModel, p
           ];
         } else {
           information = [
-            `${formatPlural(restUnassignedItems.length, 'Остался {} товар', 'Осталось {} товара', 'Осталось {} товаров')} и ещё ${restParticipants.length} кто не заполнил свой чек ${restParticipants.length === 1 ? ` (это ${getMentionMarkup(restParticipants[0].user!, { format: true })})` : ''}`
+            `${formatPlural(restUnassignedItems.length, 'Остался {} товар', 'Осталось {} товара', 'Осталось {} товаров')} и ещё ${restParticipants.length} кто не заполнил свой чек${restParticipants.length === 1 ? ` (это ${getParticipantMarkup(restParticipants[0])})` : ''}`
           ];
         }
       } else {
@@ -113,7 +123,7 @@ export function getCheckFilledMessage(check: CheckModel, recipient: UserModel, p
 
   return [
     dedent`
-      <b>✅ ${recipient.id === participant.userId ? 'Супер! Ты заполнил и выбрал свои товары' : `${getMentionMarkup(participant.user!, { format: true })} заполнил и выбрал свои товары`} в чеке ${formatCheckTitle(check)}</b>
+      <b>✅ ${recipient.id === participant.userId ? 'Супер! Ты заполнил и выбрал свои товары' : `${getParticipantMarkup(participant)} заполнил и выбрал свои товары`} в чеке ${formatCheckTitle(check)}</b>
 
       ${rows.join('\n')}
     `,

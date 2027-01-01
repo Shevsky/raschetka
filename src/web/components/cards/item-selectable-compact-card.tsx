@@ -1,5 +1,6 @@
 import { Box, Group, Text } from '@mantine/core';
 import { CheckItemGroupModel, CheckItemModel, CheckParticipantModel } from '~/persistence';
+import { getParticipantName } from '~/utils/business/check-participant';
 import { formatMoney } from '~/utils/formatters/format-money';
 import { EmojiAvatar } from '~/web/components/avatars/emoji-avatar';
 import { UserAvatar } from '~/web/components/avatars/user-avatar';
@@ -42,8 +43,8 @@ export const ItemSelectableCompactCard = ({
             <Box mt={2}>
               {participant ? (
                 <Group wrap="nowrap" align="center" gap="xs">
-                  <UserAvatar user={participant.user!} size="xs" />
-                  <Text size="xs">{participant.user!.name}</Text>
+                  {participant.user ? <UserAvatar user={participant.user} size="xs" /> : <EmojiAvatar emoji="👤" color="gray" size="xs" />}
+                  <Text size="xs">{getParticipantName(participant)}</Text>
                 </Group>
               ) : (
                 <Box>
