@@ -14,6 +14,7 @@ export default defineConfig(({ command }) => ({
   plugins: [
     react({
       // @see https://github.com/vitejs/vite-plugin-react-swc/issues/179
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- Имя метода задано плагином @vitejs/plugin-react-swc.
       useAtYourOwnRisk_mutateSwcOptions(options) {
         options.jsc!.parser!.decorators = true;
         options.jsc!.transform!.decoratorVersion = '2022-03';
